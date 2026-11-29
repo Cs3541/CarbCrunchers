@@ -3,6 +3,7 @@ import 'package:carb_cruncher/models/nutrition_model.dart';
 import 'package:flutter/material.dart';
 
 import '../Presenters/recipe_presenter.dart';
+import '../Models/profile_recipe_store.dart';
 import '../models/recipe_model.dart';
 import '../nutrition/nutrition_day.dart';
 import '../nutrition/nutrition_store.dart';
@@ -15,11 +16,13 @@ class RecipePage extends StatefulWidget {
   final Recipe recipe;
 
   final bool showSaveButton;
+  final bool showAddToMealPlanButton;
 
   const RecipePage({
     super.key,
     required this.recipe,
     this.showSaveButton = true,
+    this.showAddToMealPlanButton = true,
   });
 
   @override
@@ -199,6 +202,25 @@ class _RecipePageState extends State<RecipePage> {
         if (confirmed != true || !mounted) return;
 
         await store.logServing(date, nutrition, allowExtra: true);
+      }
+
+      if (!mounted) return;
+
+      try {
+        await ProfileRecipeStore().recordLogged(recipe);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Serving logged, but recent meal recommendations could not '
+                'be updated. '
+                '$error',
+              ),
+            ),
+          );
+        }
+        return;
       }
 
       if (mounted) {
@@ -396,14 +418,17 @@ class _RecipePageState extends State<RecipePage> {
                 },
                 child: const Text('Save Recipe'),
               ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: _showAddToMealPlanDialog,
-                child: const Text('Add to Meal Plan'),
+            if (widget.showSaveButton || widget.showAddToMealPlanButton)
+              const SizedBox(width: 8),
+            if (widget.showAddToMealPlanButton) ...[
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _showAddToMealPlanDialog,
+                  child: const Text('Add to Meal Plan'),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(width: 8),
+            ],
             ElevatedButton(
               onPressed: () {
                 Navigator.push(

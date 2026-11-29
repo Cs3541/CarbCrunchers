@@ -1,9 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/manage_friends_dialog.dart';
 import '../widgets/profile_avatar.dart';
+import '../widgets/profile_recipe_highlights.dart';
 
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
@@ -16,18 +17,13 @@ class _FriendsScreenState extends State<FriendsScreen> {
   static const _backgroundColor = Color.fromARGB(255, 247, 231, 206);
   static const _primaryColor = Color(0xFF1F5DA8);
 
-  final _firestore = FirebaseFirestore.instance;
   final _database = FirebaseDatabase.instance;
   final _auth = FirebaseAuth.instance;
   final _searchController = TextEditingController();
 
-  bool _isAdding = false;
-  bool _isManaging = false;
   String _searchQuery = '';
 
   User? get _user => _auth.currentUser;
-
-  String _normalize(String username) => username.trim().toLowerCase();
 
   @override
   void dispose() {
@@ -40,82 +36,58 @@ class _FriendsScreenState extends State<FriendsScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _addFriend() async {
+  Future<bool> _sendFriendRequest(
+    String friendUid,
+    String friendUsername,
+  ) async {
     final user = _user;
-    if (user == null) return;
+    if (user == null) return false;
+    if (friendUid == user.uid) {
+      _showMessage('You cannot add yourself.');
+      return false;
+    }
 
-    final usernameController = TextEditingController();
-    final username = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Add friend'),
-        content: TextField(
-          controller: usernameController,
-          autofocus: true,
-          textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(
-            labelText: 'Username',
-            hintText: 'Enter an exact username',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(dialogContext, usernameController.text);
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-    usernameController.dispose();
-
-    if (!mounted || username == null) return;
-    final normalized = _normalize(username);
-    if (normalized.isEmpty) return;
-
-    setState(() => _isAdding = true);
     try {
-      final indexSnapshot = await _firestore
-          .collection('username_index')
-          .doc(normalized)
+      final existingFriend = await _database
+          .ref('friends/${user.uid}/$friendUid')
           .get();
-      final data = indexSnapshot.data();
-      final friendUid = data?['uid'];
-
-      if (!indexSnapshot.exists || friendUid is! String || friendUid.isEmpty) {
-        _showMessage('No account found for "$normalized".');
-        return;
-      }
-      if (friendUid == user.uid) {
-        _showMessage('You cannot add yourself.');
-        return;
+      if (existingFriend.exists) {
+        _showMessage('$friendUsername is already a friend.');
+        return true;
       }
 
-      final friendUsername = data?['username'];
-      final friendName = friendUsername is String ? friendUsername : normalized;
+      final outgoingRequest = _database.ref(
+        'friendRequests/$friendUid/${user.uid}',
+      );
+      final existingRequest = await outgoingRequest.get();
+      if (existingRequest.exists) {
+        _showMessage('Your request to $friendUsername is already pending.');
+        return true;
+      }
+
+      final incomingRequest = await _database
+          .ref('friendRequests/${user.uid}/$friendUid')
+          .get();
+      if (incomingRequest.exists) {
+        _showMessage(
+          '$friendUsername has already sent you a request. '
+          'You can respond on the home screen.',
+        );
+        return false;
+      }
+
       final ownUsername = user.displayName?.trim().isNotEmpty == true
           ? user.displayName!.trim()
           : 'unknown';
-
-      await _database.ref('friends/${user.uid}/$friendUid').set({
-        'username': friendName,
-        'addedAt': ServerValue.timestamp,
-      });
-      await _database.ref('friends/$friendUid/${user.uid}').set({
+      await outgoingRequest.set({
         'username': ownUsername,
-        'addedAt': ServerValue.timestamp,
+        'sentAt': ServerValue.timestamp,
       });
-
-      _showMessage('$friendName added to friends.');
+      _showMessage('Friend request sent to $friendUsername.');
+      return true;
     } catch (error) {
-      _showMessage('Could not add friend: $error');
-    } finally {
-      if (mounted) setState(() => _isAdding = false);
+      _showMessage('Could not send friend request: $error');
+      return false;
     }
   }
 
@@ -164,22 +136,6 @@ class _FriendsScreenState extends State<FriendsScreen> {
         title: const Text('Friends'),
         backgroundColor: _backgroundColor,
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _isAdding ? null : _addFriend,
-        backgroundColor: _primaryColor,
-        foregroundColor: Colors.white,
-        icon: _isAdding
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.person_add_alt_1),
-        label: Text(_isAdding ? 'Adding...' : 'Add friend'),
-      ),
       body: user == null
           ? const Center(child: Text('Please sign in to view your friends.'))
           : Column(
@@ -192,21 +148,22 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         width: double.infinity,
                         child: FilledButton.icon(
                           onPressed: () {
-                            setState(() => _isManaging = !_isManaging);
+                            showDialog<void>(
+                              context: context,
+                              builder: (context) => ManageFriendsDialog(
+                                userId: user.uid,
+                                onSendRequest: _sendFriendRequest,
+                                onRemoveFriend: _removeFriend,
+                              ),
+                            );
                           },
                           style: FilledButton.styleFrom(
                             backgroundColor: _primaryColor,
                             foregroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(48),
                           ),
-                          icon: Icon(
-                            _isManaging
-                                ? Icons.check
-                                : Icons.manage_accounts_outlined,
-                          ),
-                          label: Text(
-                            _isManaging ? 'Done managing' : 'Manage friends',
-                          ),
+                          icon: const Icon(Icons.manage_accounts_outlined),
+                          label: const Text('Manage friends'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -301,7 +258,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                 ),
                                 SizedBox(height: 8),
                                 Text(
-                                  'Use Add friend to find someone by username.',
+                                  'Use Manage friends to find and add people by username.',
                                   textAlign: TextAlign.center,
                                 ),
                               ],
@@ -352,15 +309,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                     children: [
                                       StreamBuilder<DatabaseEvent>(
                                         stream: _database
-                                            .ref(
-                                              'profileImages/${friend.uid}',
-                                            )
+                                            .ref('profileImages/${friend.uid}')
                                             .onValue,
                                         builder: (context, imageSnapshot) {
                                           if (imageSnapshot.hasError) {
                                             return const Tooltip(
-                                              message:
-                                                  'Could not load profile picture',
+                                              message: 'Could not load profile picture',
                                               child: CircleAvatar(
                                                 backgroundColor: _primaryColor,
                                                 child: Icon(
@@ -390,18 +344,6 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                           ),
                                         ),
                                       ),
-                                      if (_isManaging)
-                                        IconButton(
-                                          tooltip: 'Remove friend',
-                                          onPressed: () => _removeFriend(
-                                            friend.uid,
-                                            friend.username,
-                                          ),
-                                          icon: const Icon(
-                                            Icons.person_remove_outlined,
-                                          ),
-                                          color: Colors.red.shade700,
-                                        ),
                                     ],
                                   ),
                                   Align(
@@ -412,9 +354,9 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                           MaterialPageRoute<void>(
                                             builder: (context) =>
                                                 _FriendProfileScreen(
-                                              friendUid: friend.uid,
-                                              username: friend.username,
-                                            ),
+                                                  friendUid: friend.uid,
+                                                  username: friend.username,
+                                                ),
                                           ),
                                         );
                                       },
@@ -437,10 +379,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
 }
 
 class _FriendProfileScreen extends StatelessWidget {
-  const _FriendProfileScreen({
-    required this.friendUid,
-    required this.username,
-  });
+  const _FriendProfileScreen({required this.friendUid, required this.username});
 
   final String friendUid;
   final String username;
@@ -453,38 +392,46 @@ class _FriendProfileScreen extends StatelessWidget {
         title: const Text('Profile'),
         backgroundColor: _FriendsScreenState._backgroundColor,
       ),
-      body: Center(
-        child: StreamBuilder<DatabaseEvent>(
-          stream: FirebaseDatabase.instance
-              .ref('profileImages/$friendUid')
-              .onValue,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return const Text('Could not load this profile.');
-            }
-            if (snapshot.connectionState == ConnectionState.waiting &&
-                !snapshot.hasData) {
-              return const CircularProgressIndicator();
-            }
+      body: StreamBuilder<DatabaseEvent>(
+        stream: FirebaseDatabase.instance
+            .ref('profileImages/$friendUid')
+            .onValue,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(child: Text('Could not load this profile.'));
+          }
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-            return Column(
-              mainAxisSize: MainAxisSize.min,
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ProfileAvatar(
-                  profileData: snapshot.data?.snapshot.value,
-                  radius: 64,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  username,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
+                Center(
+                  child: Column(
+                    children: [
+                      ProfileAvatar(
+                        profileData: snapshot.data?.snapshot.value,
+                        radius: 64,
                       ),
+                      const SizedBox(height: 16),
+                      Text(
+                        username,
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(height: 24),
+                ProfileRecipeHighlights(userId: friendUid),
               ],
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

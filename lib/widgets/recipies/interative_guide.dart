@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:carb_cruncher/widgets/recipies/timer_chip.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
@@ -28,6 +27,7 @@ class _InteractiveRecipeGuideState extends State<InteractiveRecipeGuide> {
 
   // page number
   int currentPage = 0;
+
   @override
   void dispose() {
     pageController.dispose();

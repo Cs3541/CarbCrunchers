@@ -5,6 +5,7 @@ import 'package:firebase_database/firebase_database.dart';
 
 import '../Presenters/AuthPresenter.dart';
 import '../widgets/profile_avatar.dart';
+import '../widgets/incoming_friend_requests.dart';
 import 'goals_screen.dart';
 
 import 'browserecipes.dart';
@@ -189,6 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 16.0),
                       _buildTodaysMealPlan(context),
+                      const IncomingFriendRequests(),
                       const Spacer(),
                     ],
                   ),

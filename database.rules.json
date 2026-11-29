@@ -1,0 +1,36 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "friends": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$friendUid": {
+          ".write": "auth != null && (auth.uid === $uid || auth.uid === $friendUid)"
+        }
+      }
+    },
+    "friendRequests": {
+      "$recipientUid": {
+        ".read": "auth != null && auth.uid === $recipientUid",
+        "$requesterUid": {
+          ".read": "auth != null && (auth.uid === $recipientUid || auth.uid === $requesterUid)",
+          ".write": "auth != null && (auth.uid === $requesterUid || (auth.uid === $recipientUid && !newData.exists()))"
+        }
+      }
+    },
+    "recentMealIndex": {
+      ".read": "auth != null",
+      ".indexOn": ["newestMealAt"],
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "profileImages": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('friends').child($uid).child(auth.uid).exists() && root.child('friends').child(auth.uid).child($uid).exists()))",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}

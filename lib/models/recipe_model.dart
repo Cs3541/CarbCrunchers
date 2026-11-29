@@ -95,6 +95,7 @@ class Recipe {
 
     return Recipe(
       userId: id,
+      userRecipeIdentifier: map['userRecipeIdentifier'] as String?,
       title: (map['title']) as String? ?? '',
       description: (map['Description']) as String? ?? '',
       ingredients: (map['ingredients'] as List? ?? [])
@@ -111,6 +112,23 @@ class Recipe {
       cooktime: cookSeconds == null ? null : cookSeconds.toInt() ~/ 60,
       servings: (map['servings'] as num?)?.toInt(),
     );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'userRecipeIdentifier': userRecipeIdentifier,
+      'title': title,
+      'Description': description,
+      'ingredients': ingredients
+          .map((ingredient) => ingredient.toMap())
+          .toList(),
+      'steps': steps?.map((step) => step.toMap()).toList(),
+      'image_url': imageURL,
+      'nutrition': nutrition?.toMap(),
+      'keywords': keywords ?? [],
+      'cook_time_sec': cooktime != null ? cooktime! * 60 : null,
+      'servings': servings,
+    };
   }
 
   static Future<List<Recipe>> fetchUserRecipes() async {

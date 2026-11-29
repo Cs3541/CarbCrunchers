@@ -8,11 +8,17 @@ import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
 import '../Presenters/AuthPresenter.dart';
+import '../Models/profile_recipe_store.dart';
+import '../models/recipe_model.dart';
+import '../widgets/browse/recipe_search_delegate.dart';
 import '../widgets/profile_avatar.dart';
+import '../widgets/profile_recipe_highlights.dart';
 import 'friends_screen.dart';
 import 'history_screen.dart';
 
 enum _ManageAccountAction { username, password }
+
+enum _FavoriteRecipeSource { catalog, saved }
 
 Uint8List _optimizeProfileImage(Uint8List bytes) {
   final decodedImage = img.decodeImage(bytes);
@@ -122,7 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _uploadProgress = 0.5;
       });
 
-      await _database.ref('profileImages/${user.uid}').set({
+      await _database.ref('profileImages/${user.uid}').update({
         'imageData': encodedImage,
         'contentType': 'image/jpeg',
       });
@@ -150,7 +156,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _isRemovingImage = true);
 
     try {
-      await _database.ref('profileImages/${user.uid}').remove();
+      await _database.ref('profileImages/${user.uid}').update({
+        'imageData': null,
+        'contentType': null,
+      });
 
       if (mounted) {
         _showMessage('Profile picture removed.');
@@ -169,6 +178,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _chooseFavoriteRecipe(User user) async {
+    final source = await showModalBottomSheet<_FavoriteRecipeSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.search),
+              title: const Text('Search recipes'),
+              onTap: () =>
+                  Navigator.pop(context, _FavoriteRecipeSource.catalog),
+            ),
+            ListTile(
+              leading: const Icon(Icons.bookmark_outline),
+              title: const Text('Choose from my recipes'),
+              onTap: () => Navigator.pop(context, _FavoriteRecipeSource.saved),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    try {
+      final Recipe? recipe;
+      if (source == _FavoriteRecipeSource.catalog) {
+        recipe = await showSearch<Recipe?>(
+          context: context,
+          delegate: RecipeSearchDelegate(),
+        );
+      } else {
+        final savedRecipes = await Recipe.fetchUserRecipes();
+        if (!mounted) return;
+        if (savedRecipes.isEmpty) {
+          _showMessage('You have no saved recipes to choose from.');
+          return;
+        }
+
+        recipe = await showModalBottomSheet<Recipe>(
+          context: context,
+          builder: (context) => SafeArea(
+            child: SizedBox(
+              height: 360,
+              child: ListView.builder(
+                itemCount: savedRecipes.length,
+                itemBuilder: (context, index) {
+                  final savedRecipe = savedRecipes[index];
+                  return ListTile(
+                    title: Text(savedRecipe.title),
+                    onTap: () => Navigator.pop(context, savedRecipe),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      }
+
+      if (recipe == null || !mounted) return;
+      await ProfileRecipeStore().setFavorite(user.uid, recipe);
+      if (mounted) _showMessage('${recipe.title} set as your favorite.');
+    } catch (error) {
+      if (mounted) {
+        _showMessage('Could not update your favorite recipe: $error');
+      }
+    }
   }
 
   Future<void> _signOut() async {
@@ -207,10 +285,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     color: Colors.red.shade50,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
-                    Icons.delete_outline,
-                    color: Colors.red.shade700,
-                  ),
+                  child: Icon(Icons.delete_outline, color: Colors.red.shade700),
                 ),
                 const SizedBox(width: 12),
                 const Expanded(
@@ -480,6 +555,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ],
+                      const SizedBox(height: 28),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: ProfileRecipeHighlights(
+                          userId: user.uid,
+                          isEditable: true,
+                          onChooseFavorite: () => _chooseFavoriteRecipe(user),
+                        ),
+                      ),
                       const SizedBox(height: 28),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),

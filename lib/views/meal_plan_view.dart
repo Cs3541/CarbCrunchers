@@ -23,11 +23,16 @@ class _MyMealsScreenState extends State<MyMealsScreen> {
   bool _drawerShowSavedOnly = false;
   List<dynamic> _availableRecipes = [];
 
+  final TextEditingController _presetNameController = TextEditingController();
+  bool _replaceExistingOnApply = true;
+  bool _isApplyingPreset = false;
+
   @override
   void initState() {
     super.initState();
     _presenter = MealPlanPresenter();
     _presenter.fetchMealsForWeek();
+    _presenter.fetchPresets();
     _drawerDate = _presenter.selectedWeekStart;
     _loadRecipesForDrawer();
   }
@@ -43,8 +48,53 @@ class _MyMealsScreenState extends State<MyMealsScreen> {
 
   @override
   void dispose() {
+    _presetNameController.dispose();
     _presenter.dispose();
     super.dispose();
+  }
+
+  //bool _replaceExistingOnApply = true;
+  //bool _isApplyingPreset = false;
+
+  Future<void> _handleSavePreset() async {
+    final name = _presetNameController.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a name for this preset')),
+      );
+      return;
+    }
+    if (_presenter.currentWeekMeals.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Schedule at least one meal before saving a preset')),
+      );
+      return;
+    }
+
+    await _presenter.saveCurrentWeekAsPreset(name);
+    _presetNameController.clear();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Saved preset "$name"')),
+    );
+  }
+
+  Future<void> _handleApplyPreset(MealPlanPreset preset) async {
+    setState(() => _isApplyingPreset = true);
+    try {
+      await _presenter.applyPreset(
+        preset,
+        replaceExisting: _replaceExistingOnApply,
+      );
+      if (!mounted) return;
+      Navigator.pop(context); // Close sidebar
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Applied "${preset.name}" to this week')),
+      );
+    } finally {
+      if (mounted) setState(() => _isApplyingPreset = false);
+    }
   }
 
   Map<String, List<PlannedMeal>> _groupMealsByDay(List<PlannedMeal> meals) {
@@ -544,6 +594,219 @@ class _MyMealsScreenState extends State<MyMealsScreen> {
                               },
                               child: const Text('Add to Plan'),
                             ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Save Current Week as Preset
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.6),
+                      border: Border.all(
+                        color: const Color(0xFF1F5DA8),
+                        width: 1.5,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Theme(
+                      data: Theme.of(context).copyWith(
+                        dividerColor: Colors.transparent,
+                      ),
+                      child: ExpansionTile(
+                        leading: const Icon(
+                          Icons.bookmark_add_outlined,
+                          color: Color(0xFF1F5DA8),
+                        ),
+                        title: const Text(
+                          'Save Week as Preset',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        iconColor: const Color(0xFF1F5DA8),
+                        collapsedIconColor: const Color(0xFF1F5DA8),
+                        childrenPadding:
+                            const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        children: [
+                          TextField(
+                            controller: _presetNameController,
+                            decoration: const InputDecoration(
+                              labelText: 'Preset Name',
+                              hintText: 'e.g., High Protein Week',
+                              isDense: true,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF1F5DA8),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              onPressed: _handleSavePreset,
+                              icon: const Icon(Icons.save, size: 18),
+                              label: const Text('Save Current Week'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Apply Saved Presets
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.6),
+                      border: Border.all(
+                        color: const Color(0xFF1F5DA8),
+                        width: 1.5,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Theme(
+                      data: Theme.of(context).copyWith(
+                        dividerColor: Colors.transparent,
+                      ),
+                      child: ExpansionTile(
+                        leading: const Icon(
+                          Icons.auto_awesome_motion,
+                          color: Color(0xFF1F5DA8),
+                        ),
+                        title: const Text(
+                          'Meal Plan Presets',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        iconColor: const Color(0xFF1F5DA8),
+                        collapsedIconColor: const Color(0xFF1F5DA8),
+                        childrenPadding:
+                            const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        onExpansionChanged: (isExpanded) {
+                          if (isExpanded) _presenter.fetchPresets();
+                        },
+                        children: [
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            activeColor: const Color(0xFF1F5DA8),
+                            title: const Text(
+                              'Replace current week meals',
+                              style: TextStyle(fontSize: 13),
+                            ),
+                            value: _replaceExistingOnApply,
+                            onChanged: (val) {
+                              setState(() => _replaceExistingOnApply = val);
+                            },
+                          ),
+                          const Divider(height: 12),
+                          StreamBuilder<List<MealPlanPreset>>(
+                            stream: _presenter.presetsStream,
+                            builder: (context, snapshot) {
+                              final presets = snapshot.data ?? [];
+
+                              if (presets.isEmpty) {
+                                return const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 8.0),
+                                  child: Text(
+                                    'No presets saved yet.',
+                                    style: TextStyle(
+                                      color: Colors.black54,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              return Column(
+                                children: presets.map((preset) {
+                                  return Card(
+                                    elevation: 0,
+                                    color: Colors.white,
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 8,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  preset.name,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 14,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                                Text(
+                                                  '${preset.meals.length} meal${preset.meals.length == 1 ? '' : 's'}',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  const Color(0xFF1F5DA8),
+                                              foregroundColor: Colors.white,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 12,
+                                              ),
+                                              minimumSize: const Size(0, 34),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                            ),
+                                            onPressed: _isApplyingPreset
+                                                ? null
+                                                : () =>
+                                                    _handleApplyPreset(preset),
+                                            child: const Text('Apply'),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                              size: 20,
+                                              color: Colors.redAccent,
+                                            ),
+                                            onPressed: () => _presenter
+                                                .deletePreset(preset.id),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              );
+                            },
                           ),
                         ],
                       ),

@@ -2,17 +2,21 @@ import 'dart:async';
 import '../models/meal_plan_model.dart';
 
 class MealPlanPresenter {
-  // Start the selected week on Sunday of the current week
   DateTime selectedWeekStart = DateTime.now().subtract(
     Duration(days: DateTime.now().weekday % 7),
   );
 
+  List<PlannedMeal> _currentWeekMeals = [];
+  List<PlannedMeal> get currentWeekMeals => _currentWeekMeals;
+
   final StreamController<List<PlannedMeal>> _mealsController =
       StreamController<List<PlannedMeal>>.broadcast();
-
   Stream<List<PlannedMeal>> get mealsStream => _mealsController.stream;
 
-  // Load meals from Firestore and filter for the selected week
+  final StreamController<List<MealPlanPreset>> _presetsController =
+      StreamController<List<MealPlanPreset>>.broadcast();
+  Stream<List<MealPlanPreset>> get presetsStream => _presetsController.stream;
+
   Future<void> fetchMealsForWeek() async {
     final allUserMeals = await PlannedMeal.fetchMealsForUser();
 
@@ -23,24 +27,53 @@ class MealPlanPresenter {
     );
     final weekEnd = weekStart.add(const Duration(days: 7));
 
-    // Filter meals falling within this 7-day window
     final weekMeals = allUserMeals.where((meal) {
       return meal.date.isAfter(weekStart.subtract(const Duration(seconds: 1))) &&
           meal.date.isBefore(weekEnd);
     }).toList();
 
+    _currentWeekMeals = weekMeals;
     _mealsController.sink.add(weekMeals);
   }
 
-  // Save/Update meal and refresh view
+  Future<void> fetchPresets() async {
+    final presets = await MealPlanPreset.fetchPresetsForUser();
+    _presetsController.sink.add(presets);
+  }
+
+  Future<void> saveCurrentWeekAsPreset(String presetName) async {
+    await MealPlanPreset.savePreset(
+      name: presetName,
+      weekMeals: _currentWeekMeals,
+    );
+    await fetchPresets();
+  }
+
+  Future<void> applyPreset(
+    MealPlanPreset preset, {
+    bool replaceExisting = true,
+  }) async {
+    await MealPlanPreset.applyPresetToWeek(
+      preset: preset,
+      weekStart: selectedWeekStart,
+      replaceExisting: replaceExisting,
+    );
+    await fetchMealsForWeek();
+  }
+
+  Future<void> deletePreset(String presetId) async {
+    await MealPlanPreset.deletePreset(presetId);
+    await fetchPresets();
+  }
+
   Future<void> savePlannedMeal({
-  String? existingDocId,
-  required String mealType,
-  required DateTime date,
-  required String recipeId,
-  List<String> sides = const [],
-  String recipeSource = 'recipes',
-  String? savedRecipeIdentifier,
+    String? existingDocId,
+    required String mealType,
+    required DateTime date,
+    required String recipeId,
+    List<String> sides = const [],
+    String recipeSource = 'recipes',
+    String? savedRecipeIdentifier,
   }) async {
     await PlannedMeal.addOrUpdateMeal(
       existingDocId: existingDocId,
@@ -51,10 +84,9 @@ class MealPlanPresenter {
       recipeSource: recipeSource,
       savedRecipeIdentifier: savedRecipeIdentifier,
     );
-  await fetchMealsForWeek();
+    await fetchMealsForWeek();
   }
 
-  // Change selected week forward (+1) or backward (-1)
   void changeWeek(int offsetWeeks) {
     selectedWeekStart = selectedWeekStart.add(Duration(days: offsetWeeks * 7));
     fetchMealsForWeek();
@@ -62,5 +94,6 @@ class MealPlanPresenter {
 
   void dispose() {
     _mealsController.close();
+    _presetsController.close();
   }
 }

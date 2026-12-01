@@ -3,8 +3,11 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/manage_friends_dialog.dart';
+import '../widgets/incoming_friend_requests.dart';
+import '../widgets/friend_profile_stats.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/profile_recipe_highlights.dart';
+import 'recipe_recommendations_screen.dart';
 
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
@@ -71,7 +74,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       if (incomingRequest.exists) {
         _showMessage(
           '$friendUsername has already sent you a request. '
-          'You can respond on the home screen.',
+          'You can respond on the Friends screen.',
         );
         return false;
       }
@@ -141,6 +144,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
           : Column(
               children: [
                 Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: IncomingFriendRequests(),
+                ),
+                Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: Column(
                     children: [
@@ -164,6 +171,25 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           ),
                           icon: const Icon(Icons.manage_accounts_outlined),
                           label: const Text('Manage friends'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const RecipeRecommendationsScreen(),
+                            ),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _primaryColor,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                          icon: const Icon(Icons.menu_book_outlined),
+                          label: const Text('Recommended recipes'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -427,6 +453,8 @@ class _FriendProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
+                FriendProfileStats(userId: friendUid),
+                const SizedBox(height: 12),
                 ProfileRecipeHighlights(userId: friendUid),
               ],
             ),

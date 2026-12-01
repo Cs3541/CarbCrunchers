@@ -9,6 +9,7 @@ class RecipeCategorySection extends StatefulWidget {
   final List<Recipe> recipies;
   final bool isLoading;
   final VoidCallback onLoadMore;
+  final ValueChanged<Recipe>? onRecommend;
 
   const RecipeCategorySection({
     super.key,
@@ -16,6 +17,7 @@ class RecipeCategorySection extends StatefulWidget {
     required this.recipies,
     required this.isLoading,
     required this.onLoadMore,
+    this.onRecommend,
   });
 
   @override
@@ -56,7 +58,7 @@ class _RecipeCategorySectionState extends State<RecipeCategorySection> {
           ),
         ),
         SizedBox(
-          height: 200.0, // Adjust the height as needed
+          height: widget.onRecommend == null ? 200.0 : 220.0,
           child: ListView.builder(
             controller: _controller,
             scrollDirection: Axis.horizontal,
@@ -66,7 +68,12 @@ class _RecipeCategorySectionState extends State<RecipeCategorySection> {
                 final recipe = recipes[index];
                 return Padding(
                   padding: const EdgeInsets.only(right: 8.0),
-                  child: RecipeCard(recipe: recipe),
+                  child: RecipeCard(
+                    recipe: recipe,
+                    onRecommend: widget.onRecommend == null
+                        ? null
+                        : () => widget.onRecommend!(recipe),
+                  ),
                 );
               } else {
                 return const Center(

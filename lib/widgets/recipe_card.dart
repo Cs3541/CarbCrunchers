@@ -7,12 +7,14 @@ class RecipeCard extends StatelessWidget {
   final Recipe recipe;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onRecommend;
 
   const RecipeCard({
     super.key,
     required this.recipe,
     this.onEdit,
     this.onDelete,
+    this.onRecommend,
   });
 
   @override
@@ -34,7 +36,7 @@ class RecipeCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                height: 110,
+                height: onRecommend == null ? 110 : 96,
                 width: double.infinity,
                 child: recipe.imageURL == null
                     ? _placeholder()
@@ -60,10 +62,19 @@ class RecipeCard extends StatelessWidget {
                       'Carbs per serving: ${recipe.nutrition?.carbs ?? 'N/A'}g',
                       style: const TextStyle(fontSize: 14),
                     ),
-                    if (onEdit != null || onDelete != null)
+                    if (onEdit != null ||
+                        onDelete != null ||
+                        onRecommend != null)
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
+                          if (onRecommend != null)
+                            IconButton(
+                              tooltip: 'Recommend recipe',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: onRecommend,
+                              icon: const Icon(Icons.send_outlined),
+                            ),
                           if (onEdit != null)
                             IconButton(
                               tooltip: 'Edit recipe',

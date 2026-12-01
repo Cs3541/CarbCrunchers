@@ -19,6 +19,14 @@
         }
       }
     },
+    "recipeRecommendations": {
+      "$recipientUid": {
+        ".read": "auth != null && auth.uid === $recipientUid",
+        "$recommendationId": {
+          ".write": "auth != null && ((!data.exists() && auth.uid === newData.child('senderUid').val() && root.child('friends').child(auth.uid).child($recipientUid).exists() && root.child('friends').child($recipientUid).child(auth.uid).exists()) || (auth.uid === $recipientUid && !newData.exists()))"
+        }
+      }
+    },
     "recentMealIndex": {
       ".read": "auth != null",
       ".indexOn": ["newestMealAt"],

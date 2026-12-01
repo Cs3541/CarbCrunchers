@@ -6,6 +6,7 @@ import 'package:firebase_database/firebase_database.dart';
 import '../Presenters/AuthPresenter.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/incoming_friend_requests.dart';
+import '../widgets/incoming_recipe_recommendations.dart';
 import 'goals_screen.dart';
 
 import 'browserecipes.dart';
@@ -15,6 +16,7 @@ import 'recipe_page.dart';
 import '../Views/profile_screen.dart';
 import '../Models/meal_plan_model.dart';
 import 'shopping_list_screen.dart';
+import 'friends_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -190,7 +192,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 16.0),
                       _buildTodaysMealPlan(context),
-                      const IncomingFriendRequests(),
+                      IncomingFriendRequestNotification(
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const FriendsScreen(),
+                          ),
+                        ),
+                      ),
+                      const IncomingRecipeRecommendations(),
                       const Spacer(),
                     ],
                   ),

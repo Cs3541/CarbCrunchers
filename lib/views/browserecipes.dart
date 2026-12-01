@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:carb_cruncher/models/category_model.dart';
 import 'package:carb_cruncher/models/recipe_model.dart';
 import 'package:carb_cruncher/views/recipe_page.dart';
+import 'package:carb_cruncher/widgets/browse/recommend_recipe_dialog.dart';
 import 'package:carb_cruncher/widgets/browse/recipe_search_delegate.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+import 'package:carb_cruncher/models/recipe_recommendation_store.dart';
 
 import '../widgets/browse/category_section.dart';
 
@@ -31,6 +35,41 @@ class _BrowseRecipiesState extends State<BrowseRecipiesScreen> {
   final Map<RecipeCategory, DocumentSnapshot?> _lastDoc = {};
   final Set<RecipeCategory> _loading = {};
   final Set<RecipeCategory> _done = {};
+  final _recommendationStore = RecipeRecommendationStore();
+
+  Future<void> _recommendRecipe(Recipe recipe) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to recommend recipes.')),
+      );
+      return;
+    }
+
+    final friend = await showDialog<RecommendationFriend>(
+      context: context,
+      builder: (_) => RecommendRecipeDialog(userId: user.uid),
+    );
+    if (friend == null || !mounted) return;
+
+    try {
+      await _recommendationStore.sendToFriend(
+        recipientUid: friend.uid,
+        recipe: recipe,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Recipe recommended to ${friend.username}.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not recommend recipe: $error')),
+        );
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -91,13 +130,13 @@ class _BrowseRecipiesState extends State<BrowseRecipiesScreen> {
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () async {
+              final navigator = Navigator.of(context);
               final recipe = await showSearch<Recipe?>(
                 context: context,
                 delegate: RecipeSearchDelegate(),
               );
               if (recipe != null && mounted) {
-                Navigator.push(
-                  context,
+                navigator.push(
                   MaterialPageRoute(builder: (_) => RecipePage(recipe: recipe)),
                 );
               }
@@ -117,6 +156,7 @@ class _BrowseRecipiesState extends State<BrowseRecipiesScreen> {
                     recipies: _recipes[category] ?? [],
                     isLoading: false,
                     onLoadMore: () => _loadMore(category),
+                    onRecommend: _recommendRecipe,
                   ),
               ],
             ),

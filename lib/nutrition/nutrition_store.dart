@@ -11,10 +11,13 @@ class ExtraServing implements Exception {
 }
 
 class NutritionStore {
-  final days = FirebaseFirestore.instance
-      .collection('users')
-      .doc(FirebaseAuth.instance.currentUser!.uid)
-      .collection('nutritionDays');
+  NutritionStore({String? userId})
+    : days = FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId ?? FirebaseAuth.instance.currentUser!.uid)
+          .collection('nutritionDays');
+
+  final CollectionReference<Map<String, dynamic>> days;
 
   NutritionDay read(Map<String, dynamic> data) {
     Numbers numbers(String key) {

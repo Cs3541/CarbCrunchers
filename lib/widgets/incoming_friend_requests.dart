@@ -2,6 +2,105 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 
+class IncomingFriendRequestNotification extends StatelessWidget {
+  const IncomingFriendRequestNotification({
+    required this.onTap,
+    super.key,
+  });
+
+  static const _primaryColor = Color(0xFF1F5DA8);
+  static const _accentColor = Color(0xFFB45309);
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = FirebaseAuth.instance;
+    final database = FirebaseDatabase.instance;
+
+    return StreamBuilder<User?>(
+      stream: auth.authStateChanges(),
+      initialData: auth.currentUser,
+      builder: (context, userSnapshot) {
+        final user = userSnapshot.data;
+        if (user == null) return const SizedBox.shrink();
+
+        return StreamBuilder<DatabaseEvent>(
+          stream: database.ref('friendRequests/${user.uid}').onValue,
+          builder: (context, requestSnapshot) {
+            if (requestSnapshot.hasError) {
+              return const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text('Could not load incoming friend requests.'),
+              );
+            }
+
+            final value = requestSnapshot.data?.snapshot.value;
+            final count = value is Map
+                ? value.entries
+                      .where(
+                        (entry) =>
+                            entry.key is String &&
+                            entry.key != user.uid &&
+                            entry.value is Map,
+                      )
+                      .length
+                : 0;
+            if (count == 0) return const SizedBox.shrink();
+
+            return Card(
+              margin: const EdgeInsets.only(top: 12),
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: _accentColor, width: 2),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.notifications_active_outlined,
+                        color: _accentColor,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Incoming friend requests',
+                          style: TextStyle(
+                            color: _accentColor,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      CircleAvatar(
+                        radius: 14,
+                        backgroundColor: _primaryColor,
+                        child: Text(
+                          '$count',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.chevron_right, color: _primaryColor),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 class IncomingFriendRequests extends StatefulWidget {
   const IncomingFriendRequests({super.key});
 
@@ -162,8 +261,15 @@ class _IncomingFriendRequestsState extends State<IncomingFriendRequests> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    ...requests.map(
-                      (request) => _buildRequestRow(user, request),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 220),
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final request in requests)
+                            _buildRequestRow(user, request),
+                        ],
+                      ),
                     ),
                   ],
                 ),

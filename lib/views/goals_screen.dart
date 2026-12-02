@@ -501,6 +501,10 @@ class _GoalsPageState extends State<_GoalsPage> {
     final grace = graceKey == null ? 0.0 : targets[graceKey] ?? 0.0;
     final extra = eaten > target ? eaten - target : 0.0;
 
+    final goalReached = (name == 'protein' || name == 'carbs') &&
+        target > 0 &&
+        eaten + 1e-6 >= target;
+
     final progress = target > 0
         ? (eaten / target).clamp(0.0, 1.0).toDouble()
         : 0.0;
@@ -548,7 +552,15 @@ class _GoalsPageState extends State<_GoalsPage> {
           if (graceKey != null) ...[
             Text('Extra: ${extra.toStringAsFixed(1)} $unit'),
             Text('Allowed up to ${(target + grace).toStringAsFixed(0)} $unit'),
-          ] else
+          ] else if (goalReached)
+            Text(
+              '✓ $label goal reached',
+              style: const TextStyle(
+                color: Color(0xFF256029),
+                fontWeight: FontWeight.w600,
+              ),
+            )
+          else
             Text('Target ${target.toStringAsFixed(0)} $unit'),
         ],
       ),

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:carb_cruncher/views/auth_gate.dart';
 import 'package:carb_cruncher/views/goals_screen.dart';
 import 'package:carb_cruncher/views/history_screen.dart';
+import 'package:carb_cruncher/nutrition/nutrition_day.dart';
 import 'package:carb_cruncher/models/goals_repository.dart';
 
 class FakeGoalsRepository implements GoalsRepository {
@@ -174,8 +175,9 @@ void main() {
   testWidgets('History screen shows an empty graph with range selectors', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: HistoryScreen()));
+    await tester.pumpWidget(const MaterialApp(home: HistoryScreen(history: {})));
 
+    await tester.pumpAndSettle();
     expect(find.text('History'), findsOneWidget);
     expect(find.text('1 week'), findsOneWidget);
     expect(find.text('1 month'), findsOneWidget);
@@ -201,5 +203,41 @@ void main() {
     await tester.tap(find.text('1 month'));
     await tester.pumpAndSettle();
     expect(find.text('No history data yet'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Switching nutrients uses each day’s saved target', (tester) async {
+    final today = DateTime.now();
+    final history = {
+      dayId(today): const NutritionDay(
+        {'Daily protein (g)': 90, 'Daily carbs (g)': 200},
+        {'protein': 100, 'carbs': 150},
+        'Balanced',
+      ),
+      dayId(DateTime(today.year, today.month, today.day - 1)): const NutritionDay(
+        {'Daily protein (g)': 90, 'Daily carbs (g)': 200},
+        {},
+        'Balanced',
+      ),
+      dayId(DateTime(today.year, today.month, today.day - 10)): const NutritionDay(
+        {'Daily protein (g)': 100, 'Daily carbs (g)': 150},
+        {'protein': 100, 'carbs': 150},
+        'Balanced',
+      ),
+    };
+    await tester.pumpWidget(MaterialApp(
+      home: HistoryScreen(history: history),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Recorded days: 1 above goal, 0 below, 0 at goal.'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Carbs').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Recorded days: 0 above goal, 1 below, 0 at goal.'), findsOneWidget);
+    await tester.tap(find.text('1 month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recorded days: 0 above goal, 1 below, 1 at goal.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 }

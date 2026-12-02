@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 
 import '../Presenters/AuthPresenter.dart';
+import '../nutrition/day_history_view.dart';
+import '../nutrition/nutrition_day.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/incoming_friend_requests.dart';
 import '../widgets/incoming_recipe_recommendations.dart';
@@ -13,7 +15,7 @@ import 'browserecipes.dart';
 import 'my_recipe_screen.dart';
 import 'meal_plan_view.dart';
 import 'recipe_page.dart';
-import '../Views/profile_screen.dart';
+import 'profile_screen.dart';
 import '../Models/meal_plan_model.dart';
 import 'shopping_list_screen.dart';
 import 'friends_screen.dart';
@@ -70,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final authPresenter = AuthPresenter();
     final database = FirebaseDatabase.instance;
+    final user = authPresenter.currentUser;
 
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 247, 231, 206),
@@ -201,6 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const IncomingRecipeRecommendations(),
+                      if (user != null) const SizedBox(height: 64),
                       const Spacer(),
                     ],
                   ),
@@ -210,6 +214,36 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      floatingActionButton: user == null
+          ? null
+          : IgnorePointer(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: DayHistoryView(
+                  key: ValueKey(user.uid),
+                  builder: (history, today) {
+                    final streak = currentStreak(history, today);
+                    return Semantics(
+                      label: 'Current streak: $streak ${streak == 1 ? 'day' : 'days'}',
+                      excludeSemantics: true,
+                      child: Material(
+                        color: Colors.white,
+                        elevation: 2,
+                        shape: const StadiumBorder(),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          child: Text(
+                            '🔥 $streak',
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: BottomAppBar(

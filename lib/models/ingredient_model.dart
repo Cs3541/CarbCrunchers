@@ -32,5 +32,4 @@ class IngredientModel {
       'name': name,
     };
   }
-
 }

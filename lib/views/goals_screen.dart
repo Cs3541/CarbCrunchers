@@ -23,11 +23,8 @@ class GoalsScreen extends StatelessWidget {
     }
 
     return DayHistoryView(
-      builder: (history, date) => _GoalsPage(
-        key: ValueKey(dayId(date)),
-        history: history,
-        date: date,
-      ),
+      builder: (history, date) =>
+          _GoalsPage(key: ValueKey(dayId(date)), history: history, date: date),
     );
   }
 }
@@ -152,7 +149,9 @@ class _GoalsPageState extends State<_GoalsPage> {
       values['Weight (lbs)'] = kg / 0.45359237;
     }
 
-    final focus = config['focus'] == 'More protein' ? 'More protein' : 'Balanced';
+    final focus = config['focus'] == 'More protein'
+        ? 'More protein'
+        : 'Balanced';
     return _config(focus, values);
   }
 
@@ -175,10 +174,7 @@ class _GoalsPageState extends State<_GoalsPage> {
     // An existing user may have logged food before weekly plans were added.
     final previousDailyConfig = existingDay == null
         ? null
-        : {
-            'focus': existingDay['focus'],
-            'values': existingDay['goals'],
-          };
+        : {'focus': existingDay['focus'], 'values': existingDay['goals']};
 
     weeks[_currentWeekKey] = _readConfig(
       data['defaultGoals'] ?? previousDailyConfig,
@@ -207,7 +203,9 @@ class _GoalsPageState extends State<_GoalsPage> {
     final store = NutritionStore();
     final dayRef = store.days.doc(_todayKey);
     final firestore = FirebaseFirestore.instance;
-    final planRef = firestore.collection('user_goals').doc(store.days.parent!.id);
+    final planRef = firestore
+        .collection('user_goals')
+        .doc(store.days.parent!.id);
 
     return firestore.runTransaction((transaction) async {
       if (_todayKey != dayId(DateTime.now())) {
@@ -273,9 +271,7 @@ class _GoalsPageState extends State<_GoalsPage> {
   }
 
   void _message(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Map<String, double>? _readFields() {
@@ -290,7 +286,8 @@ class _GoalsPageState extends State<_GoalsPage> {
       }
 
       final number = double.tryParse(text);
-      final allowZero = key.endsWith('grace (g)') ||
+      final allowZero =
+          key.endsWith('grace (g)') ||
           key == 'Daily fat (g)' ||
           key == 'Daily sugar (g)';
 
@@ -501,7 +498,8 @@ class _GoalsPageState extends State<_GoalsPage> {
     final grace = graceKey == null ? 0.0 : targets[graceKey] ?? 0.0;
     final extra = eaten > target ? eaten - target : 0.0;
 
-    final goalReached = (name == 'protein' || name == 'carbs') &&
+    final goalReached =
+        (name == 'protein' || name == 'carbs') &&
         target > 0 &&
         eaten + 1e-6 >= target;
 
@@ -517,15 +515,12 @@ class _GoalsPageState extends State<_GoalsPage> {
           Wrap(
             spacing: 12,
             children: [
-              Text(
-                label,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
               Text(
                 graceKey == null
                     ? 'Goal ${target.toStringAsFixed(0)} $unit'
                     : 'Limit ${target.toStringAsFixed(1)} $unit'
-                      '  ·  Grace +${grace.toStringAsFixed(1)} $unit',
+                          '  ·  Grace +${grace.toStringAsFixed(1)} $unit',
               ),
             ],
           ),
@@ -578,7 +573,10 @@ class _GoalsPageState extends State<_GoalsPage> {
 
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 247, 231, 206),
-      appBar: AppBar(title: const Text('My Goals')),
+      appBar: AppBar(
+        title: const Text('My Goals'),
+        backgroundColor: const Color.fromARGB(255, 247, 231, 206),
+      ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: IgnorePointer(
         child: Semantics(
@@ -592,7 +590,10 @@ class _GoalsPageState extends State<_GoalsPage> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Text(
                 '🔥 $streak',
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -629,7 +630,10 @@ class _GoalsPageState extends State<_GoalsPage> {
             ),
             items: const [
               DropdownMenuItem(value: 'Balanced', child: Text('Balanced')),
-              DropdownMenuItem(value: 'More protein', child: Text('More protein')),
+              DropdownMenuItem(
+                value: 'More protein',
+                child: Text('More protein'),
+              ),
             ],
             onChanged: _canEdit
                 ? (value) {

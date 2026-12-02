@@ -24,7 +24,15 @@ class LearnPage extends StatelessWidget {
       child: Scaffold(
         backgroundColor: _backgroundColor,
         appBar: AppBar(
-          title: const Text('Learn'),
+          title: Text(
+            'Learn',
+            style: const TextStyle(
+              fontSize: 28.0,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'Homemade Apple',
+              color: Color(0xFFB45309),
+            ),
+          ),
           backgroundColor: _backgroundColor,
           bottom: const TabBar(
             labelColor: _primaryColor,

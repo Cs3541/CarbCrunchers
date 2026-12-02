@@ -7,6 +7,7 @@ import '../Models/profile_recipe_store.dart';
 import '../models/recipe_model.dart';
 import '../nutrition/nutrition_day.dart';
 import '../nutrition/nutrition_store.dart';
+import '../nutrition/recipe_goal_check.dart';
 import '../Models/meal_plan_model.dart';
 
 // THIS IS NOT FINAL.
@@ -33,6 +34,80 @@ class _RecipePageState extends State<RecipePage> {
   final RecipePresenter _recipePresenter = RecipePresenter();
   final Set<int> _checked = {};
   bool _logging = false;
+
+  NutritionPreferences? _prefs;
+  bool _prefsLoading = true;
+  bool _prefsFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPreferences();
+  }
+
+  Future<void> _loadPreferences() async {
+    if (widget.recipe.nutrition == null) {
+      setState(() => _prefsLoading = false);
+      return;
+    }
+    try {
+      final prefs = await NutritionPreferences.load();
+      if (!mounted) return;
+      setState(() {
+        _prefs = prefs;
+        _prefsLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _prefsFailed = true;
+        _prefsLoading = false;
+      });
+    }
+  }
+
+  Widget _buildGoalBanner(ThemeData theme) {
+    final nutrition = widget.recipe.nutrition;
+    if (_prefsLoading) return const SizedBox.shrink();
+
+    if (nutrition == null) {
+      return const _GoalBanner(
+        icon: Icons.info_outline,
+        color: Colors.grey,
+        title: "This recipe has no nutrition info to check against your goals.",
+      );
+    }
+    if (_prefsFailed) {
+      return const _GoalBanner(
+        icon: Icons.error_outline,
+        color: Colors.grey,
+        title: "Couldn't load your nutrition goals.",
+      );
+    }
+    final prefs = _prefs;
+    if (prefs == null) {
+      return const _GoalBanner(
+        icon: Icons.flag_outlined,
+        color: Colors.grey,
+        title: 'Set your goals on the Goals screen to see if this recipe fits.',
+      );
+    }
+
+    final issues = checkAgainstGoals(nutrition, prefs);
+    if (issues.isEmpty) {
+      return _GoalBanner(
+        icon: Icons.check_circle_outline,
+        color: Colors.green,
+        title: 'This recipe fits your ${prefs.focus.toLowerCase()} goals!',
+      );
+    }
+    return _GoalBanner(
+      icon: Icons.warning_amber_rounded,
+      color: Colors.orange,
+      title: "This recipe doesn't fit all of your goals:",
+      details: issues,
+    );
+  }
 
   Future<void> _showAddToMealPlanDialog() async {
     final recipe = widget.recipe;
@@ -161,6 +236,76 @@ class _RecipePageState extends State<RecipePage> {
     );
   }
 
+  void _saveRecipe() {
+    _recipePresenter.addUserRecipe(widget.recipe);
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Recipe Saved'),
+        titleTextStyle: const TextStyle(
+          fontSize: 28.0,
+          fontWeight: FontWeight.bold,
+          fontFamily: 'Homemade Apple',
+          color: Color(0xFFB45309),
+        ),
+        content: const Text('This recipe has been saved to your collection.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _startCooking() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => InteractiveRecipeScreen(recipe: widget.recipe),
+      ),
+    );
+  }
+
+  void _showActionsMenu() {
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) {
+        // Close the sheet first, then run the same action the bottom bar uses.
+        void run(VoidCallback action) {
+          Navigator.pop(sheetContext);
+          action();
+        }
+
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.showSaveButton)
+                ListTile(
+                  leading: const Icon(Icons.favorite),
+                  title: const Text('Save Recipe'),
+                  onTap: () => run(_saveRecipe),
+                ),
+              if (widget.showAddToMealPlanButton)
+                ListTile(
+                  leading: const Icon(Icons.calendar_month),
+                  title: const Text('Add to Meal Plan'),
+                  onTap: () => run(_showAddToMealPlanDialog),
+                ),
+              ListTile(
+                leading: const Icon(Icons.restaurant_menu),
+                title: const Text('Start Cooking'),
+                onTap: () => run(_startCooking),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _logServing() async {
     final recipe = widget.recipe;
     final nutrition = recipe.nutrition;
@@ -273,33 +418,7 @@ class _RecipePageState extends State<RecipePage> {
                   Text(recipe.title, style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 12),
 
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.check_circle_outline,
-                          color: Colors.green,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'This recipe matches your nutrition preferences!',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: Colors.green.shade800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _buildGoalBanner(theme),
 
                   const SizedBox(height: 24),
 
@@ -387,62 +506,9 @@ class _RecipePageState extends State<RecipePage> {
           ),
         ],
       ),
-      bottomNavigationBar: BottomAppBar(
-        child: Row(
-          children: [
-            if (widget.showSaveButton)
-              ElevatedButton(
-                onPressed: () {
-                  _recipePresenter.addUserRecipe(recipe);
-                  showDialog(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: const Text('Recipe Saved'),
-                      titleTextStyle: const TextStyle(
-                        fontSize: 28.0,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Homemade Apple',
-                        color: Color(0xFFB45309),
-                      ),
-                      content: const Text(
-                        'This recipe has been saved to your collection.',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: const Text('OK'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-                child: const Text('Save Recipe'),
-              ),
-            if (widget.showSaveButton || widget.showAddToMealPlanButton)
-              const SizedBox(width: 8),
-            if (widget.showAddToMealPlanButton) ...[
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _showAddToMealPlanDialog,
-                  child: const Text('Add to Meal Plan'),
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-            ElevatedButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) =>
-                        InteractiveRecipeScreen(recipe: recipe),
-                  ),
-                );
-              },
-              child: Text('Start Cooking'),
-            ),
-          ],
-        ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _showActionsMenu,
+        child: const Icon(Icons.menu),
       ),
     );
   }
@@ -457,6 +523,54 @@ class _RecipePageState extends State<RecipePage> {
     if (minutes < 60) return '$minutes min';
     final m = minutes % 60;
     return m == 0 ? '${minutes ~/ 60} hr' : '${minutes ~/ 60} hr $m min';
+  }
+}
+
+class _GoalBanner extends StatelessWidget {
+  final IconData icon;
+  final MaterialColor color;
+  final String title;
+  final List<String> details;
+
+  const _GoalBanner({
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.details = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: color.shade800);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.shade50,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: style),
+                for (final line in details)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('• $line', style: style),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

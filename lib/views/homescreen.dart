@@ -225,17 +225,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   builder: (history, today) {
                     final streak = currentStreak(history, today);
                     return Semantics(
-                      label: 'Current streak: $streak ${streak == 1 ? 'day' : 'days'}',
+                      label:
+                          'Current streak: $streak ${streak == 1 ? 'day' : 'days'}',
                       excludeSemantics: true,
                       child: Material(
                         color: Colors.white,
                         elevation: 2,
                         shape: const StadiumBorder(),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                           child: Text(
                             '🔥 $streak',
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -278,10 +285,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   Icons.menu_book_outlined,
                   color: Color(0xFF1F5DA8),
                 ),
-                label: 'Articles',
+                label: 'Learn',
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => ArticlesPage()),
+                  MaterialPageRoute(builder: (context) => LearnPage()),
                 ),
               ),
             ],

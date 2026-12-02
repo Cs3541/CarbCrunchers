@@ -1,7 +1,6 @@
 import 'package:carb_cruncher/models/rss/feed_repository.dart';
 import 'package:carb_cruncher/models/rss/rss_item.dart';
-
-import '../../models/rss/rss_feed.dart';
+import 'package:flutter/rendering.dart';
 
 abstract class FeedView {
   void showLoading();
@@ -21,9 +20,13 @@ class FeedPresenter {
     if (_disposed) return;
     view.showLoading();
     try {
-      final feed = await repository.fetchFeed();
+      final feeds = await repository.fetchFeeds();
       if (_disposed) return;
-      view.showItems(feed.items);
+
+      // Combine the items from every feed in FeedRepository.feedUrls.
+      final items = feeds.expand((feed) => feed.items).toList();
+      debugPrint('Presenter: ${items.length} items, disposed=$_disposed');
+      view.showItems(items);
     } catch (e) {
       if (_disposed) return;
       view.showError(e.toString());

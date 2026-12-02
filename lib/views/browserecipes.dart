@@ -119,7 +119,16 @@ class _BrowseRecipiesState extends State<BrowseRecipiesScreen> {
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 247, 231, 206),
       appBar: AppBar(
-        title: const Text('Browse Recipes'),
+        title: Text(
+          'Browse Recipes',
+          style: const TextStyle(
+            fontSize: 28.0,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'Homemade Apple',
+            color: Color(0xFFB45309),
+          ),
+        ),
+        backgroundColor: const Color.fromARGB(255, 247, 231, 206),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () {

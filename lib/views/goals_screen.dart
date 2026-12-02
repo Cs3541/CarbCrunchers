@@ -573,7 +573,10 @@ class _GoalsPageState extends State<_GoalsPage> {
 
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 247, 231, 206),
-      appBar: AppBar(title: const Text('My Goals')),
+      appBar: AppBar(
+        title: const Text('My Goals'),
+        backgroundColor: const Color.fromARGB(255, 247, 231, 206),
+      ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: IgnorePointer(
         child: Semantics(

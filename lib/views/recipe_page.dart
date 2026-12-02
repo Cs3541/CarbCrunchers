@@ -398,6 +398,7 @@ class _RecipePageState extends State<RecipePage> {
           SliverAppBar(
             expandedHeight: 260,
             pinned: true,
+            backgroundColor: const Color.fromARGB(255, 247, 231, 206),
             flexibleSpace: FlexibleSpaceBar(
               background: recipe.imageURL == null
                   ? _imagePlaceholder()
